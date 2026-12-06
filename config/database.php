@@ -16,7 +16,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'firebird'),
 
     /*
     |--------------------------------------------------------------------------
@@ -30,6 +30,22 @@ return [
     */
 
     'connections' => [
+
+        /*
+        | Firebird (store.fdb) mediante xgrz/firebird-support.
+        | La base ya contiene metadata y datos: no se usan migraciones ni seeders.
+        */
+        'firebird' => [
+            'driver' => 'firebird',
+            'host' => env('DB_HOST', 'localhost'),
+            'port' => env('DB_PORT', '3050'),
+            'database' => env('DB_DATABASE', 'C:\\Ecorsasoft\\STORE.FDB'),
+            'username' => env('DB_USERNAME', 'SYSDBA'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => env('DB_CHARSET', 'UTF8'),
+            'role' => env('DB_ROLE'),
+            'prefix' => '',
+        ],
 
         'sqlite' => [
             'driver' => 'sqlite',
