@@ -1,9 +1,14 @@
 # SisInventarios
 
-Sistema de inventario web (Laravel 12, MVC) sobre la base Firebird `store.fdb`.
+Sistema de inventario web (Laravel 12, MVC por capas) sobre la base Firebird `store.fdb` / `STOREF`.
 Interfaz responsiva para navegadores de Android, iOS, Windows y Linux.
 
-Guía del backend para el equipo (mapa del código, flujo del ajuste y contrato con el frontend): [docs/backend.md](docs/backend.md).
+Documentación del proyecto:
+- Arquitectura (ADR-001 y optimización en hosting económico): [docs/arquitectura.md](docs/arquitectura.md)
+- Reporte y matriz de pruebas (205 pruebas): [docs/pruebas.md](docs/pruebas.md)
+- Guía del backend: [docs/backend.md](docs/backend.md)
+- Compatibilidad de BD con el sistema legacy: [docs/db/compatibilidad.md](docs/db/compatibilidad.md)
+- Prototipos responsivos: [docs/prototipos/README.md](docs/prototipos/README.md)
 
 ## Requisitos
 
@@ -33,12 +38,16 @@ DB_CHARSET=UTF8
 ```
 
 La base ya contiene metadata, datos y los usuarios: **no hay migraciones**.
-Para probar los roles en una copia `*PRUEBAS*` puedes crear dos usuarios de prueba (ADMIN y ALMACEN; las claves están en
-`database/seeders/UsuariosPruebaSeeder.php`). El seeder no escribe en ninguna base cuyo nombre no contenga `PRUEBAS`:
+Para probar los roles en una copia `*PRUEBAS*` puedes crear usuarios de prueba (el seeder `database/seeders/UsuariosPruebaSeeder.php` no escribe en ninguna base cuyo nombre no contenga `PRUEBAS`):
 
 ```bash
 php artisan db:seed
 ```
+
+| Usuario (`NICK`) | Clave | Rol (`CATEGORIA`) | Acceso |
+|---|---|---|---|
+| `PRUEBA.ADMIN` | `Admin#2026` | `ADMIN` | Acceso completo a todo el sistema |
+| `PRUEBA.ALMACEN` | `Almacen#2026` | `ALMACEN` | Solo ajuste de stock, entradas/salidas, traslados y buscador |
 
 ### Modo embebido (sin clave de SYSDBA)
 
@@ -69,41 +78,57 @@ la reemplaza: los `id` autoincrementales se crean con generador + trigger (`GEN_
 `insertGetId` usa `INSERT ... RETURNING`.
 Sesión y caché usan archivos (`SESSION_DRIVER=file`, `CACHE_STORE=file`) y las colas son síncronas, para no crear tablas en la base.
 
-## Uso
+## Uso y módulos
 
 ```bash
-php artisan serve
+php artisan serve                  # local en esta PC
+php artisan serve --host=0.0.0.0   # accesible desde celular/tablet en la misma red LAN
 ```
 
-- `/` muestra el estado de la conexión con Firebird.
+### Rutas exclusivas de `ADMIN`
+- `/` muestra el estado de la conexión con Firebird (el rol `ALMACEN` es redirigido a `/ajuste-stock`).
 - `/estado` devuelve el mismo estado en JSON (200 si conecta, 503 si no).
-- `/cuentas` lista productos y cuentas contables (tabla CUENTAS) con búsqueda por descripción, código o LINK.
+- `/cuentas` lista productos y cuentas contables (tabla `CUENTAS`) con búsqueda por descripción, código o LINK.
 - `/cuentas/{NOREG}` muestra la ficha, sus subcuentas y sus movimientos.
-- `/registros` lista los movimientos (tabla REGISTRO), por defecto de los últimos 30 días, con filtros de fecha, documento (NUMOP) y detalle.
-- `/registros/{NOREG}` muestra un movimiento y las demás líneas de su operación (mismo DUAL).
+- `/registros` lista los movimientos (tabla `REGISTRO`), por defecto de los últimos 30 días, con filtros de fecha, documento (`NUMOP`) y detalle.
+- `/registros/{NOREG}` muestra un movimiento y las demás líneas de su operación (mismo `DUAL`).
+
+### Módulos operativos (`ADMIN` y `ALMACEN`)
+- `/ajuste-stock`: pantalla SPA para conteo físico y ajuste contra la cuenta `3707` (`App\Services\Almacen\AjustarStock`).
+- `/almacen/nuevo`: formulario responsivo (celular, tablet y PC) de **entradas y salidas** compatibles con `salidas.xlsx` (`App\Services\Almacen\LineasEntradaSalida`, `RegistrarMovimiento`).
+- `/traslados/nuevo`: formulario responsivo de **traslados entre almacenes/productos** compatibles con `traslados.xlsx` (`App\Services\Almacen\LineasTraslado`, `RegistrarTraslado`).
+- `/almacenes` y `/productos/buscar`: **buscador compartido** (`BuscadorController` + `TerminosBusqueda` + modal `partials/buscador-producto.blade.php`) con selector de almacén (`CUENTAS.ULINK = 208`) y múltiples términos separados por `;` (`AND` en `DETALLE` o coincidencia exacta en `PRODUCTO`).
 
 ### Modelo de datos
 
 - `CUENTAS.LINK` es el código único; `CUENTAS.ULINK` es el LINK del padre (plan de cuentas jerárquico). Los productos tienen `ESPRODUCTO = 1`.
 - `REGISTRO.ULINK` apunta a `CUENTAS.LINK`. `REGISTRO.DUAL` agrupa las líneas de una operación.
 - `CUENTAS.MONTO` y `CUENTAS.CANTIDAD` (saldo y stock) los recalculan los triggers `RECALCULO_*`.
-- Los modelos `Cuenta` y `Registro` son **de solo lectura** (trait `SoloLectura`). La única escritura es la de almacén, por `App\Services\Almacen\RegistrarMovimiento`.
+- Los modelos `Cuenta`, `Registro` y `UsuarioLegacy` son **de solo lectura** (trait `SoloLectura`). Las escrituras en `REGISTRO` van únicamente por `AjustarStock`, `RegistrarMovimiento` y `RegistrarTraslado`.
 - `REGISTRO.FECHADETALLE` y `REGISTRO.UNIDADPRODUCTO` son columnas calculadas (`COMPUTED BY`): no se insertan.
 - `TIPO_SESION`: 0 sistema, 1 caja, 2 venta, 3 almacén, 4 servicios inicial, 5 liquidación, 7 carga inicial. Con dos dígitos, la unidad es el punto de venta (21 = venta en PV 1).
 
-### Movimientos de almacén (`/almacen/nuevo`)
+### Entradas, salidas (`/almacen/nuevo`) y traslados (`/traslados/nuevo`)
 
-Graban en REGISTRO con el mismo formato que el sistema actual (`TIPO_SESION = 3`, `TIPOOPERACION = 0`).
-Cada producto genera dos líneas que suman cero, unidas por `DUAL` (tomado de `GENNROREG`):
+Compatibles columna por columna con el sistema legacy (ver [docs/db/compatibilidad.md](docs/db/compatibilidad.md)):
 
-| Tipo | Línea contrapartida (cuenta 5932) | Línea del producto |
-|---|---|---|
-| Salida | `Salidas  5 NIU <código>;` CANTIDAD +5 | `Stock Salidas  5 NIU <código>;` CANTIDAD −5 |
-| Sobrante | `Sobrantes  5 NIU <código>;` CANTIDAD −5 | `Stock Sobrantes  -5.00 NIU <código>;` CANTIDAD +5 |
+- **Entradas y salidas (`TIPO_SESION = 3`):** generan dos líneas por producto en `REGISTRO` (`LineasEntradaSalida` / `RegistrarMovimiento`) con `DUAL` tomado de `GENNROREG` antes de las líneas, contrapartida según motivo/configuración (p. ej. Merma → `593109`), `TURNO` del formulario y `NICK`/`CODIGO_VENDEDOR` del usuario logueado.
+- **Traslados (`TIPO_SESION = 30`):** generan 3 líneas (`LineasTraslado` / `RegistrarTraslado`) con `DUAL = primer NOREG`: salida origen (`TRASLADO A ...`), entrada destino (`TRASLADO DE ...`) y línea de diferencia (`Dif. por traslado de productos ...`) para absorber diferencias de costo y garantizar suma `MONTO = 0`.
+- Toda operación va en una sola transacción, bloqueando los productos con `SELECT ... WITH LOCK`, y los triggers `RECALCULO_R_*` actualizan `CUENTAS.CANTIDAD` y `CUENTAS.MONTO`.
+- Stock negativo según configuración de la base/entorno (`config/inventario.php`).
 
-El costo es el `PC` actual del producto. Los triggers actualizan stock y saldos.
-Toda la operación va en una transacción y bloquea cada producto (`WITH LOCK`): si un producto falla, no se graba nada.
-Por defecto no se permite dejar stock negativo (`INVENTARIO_PERMITIR_STOCK_NEGATIVO=true` para permitirlo). Ver `config/inventario.php`.
+### Optimización en hosting económico
+
+Ver detalle en [docs/arquitectura.md](docs/arquitectura.md):
+
+```bash
+composer install --no-dev --optimize-autoloader
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+Mantener OPcache activo en PHP 8.3, `APP_DEBUG=false`, `SESSION_DRIVER=file`, `CACHE_STORE=file` y CSS plano (`public/css/app.css`, sin Vite en producción).
 
 ### Transacciones con pdo_firebird
 
@@ -121,10 +146,13 @@ Para nuevas tablas, hereda de `App\Models\FirebirdModel` y declara `$table` y `$
 ## Pruebas
 
 ```bash
-php artisan test                          # todas
-php artisan test --testsuite=Unit         # sin base de datos
-php artisan test --testsuite=Integration  # contra store.fdb real (solo lectura)
+php artisan test                          # todas (205 pruebas, 1067 aserciones)
+php artisan test --testsuite=Unit         # sin base de datos (110 pruebas)
+php artisan test --testsuite=Feature      # validaciones HTTP y roles (46 pruebas)
+php artisan test --testsuite=Integration  # contra copia *PRUEBAS* real (49 pruebas)
 ```
+
+Consulta el detalle y la tabla completa de casos en [docs/pruebas.md](docs/pruebas.md).
 
 Las pruebas **nunca usan la base de producción**: apuntan a una copia en `storage/firebird/STORE_PRUEBAS.FDB`
 (o a la ruta de `DB_DATABASE_PRUEBAS`). Las pruebas de escritura además verifican que el nombre contenga `PRUEBAS`
