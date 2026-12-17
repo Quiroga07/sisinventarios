@@ -21,3 +21,9 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Bases Firebird: pesan cientos de MB y tienen datos reales. Cada uno usa su propia copia.
+*.FDB
+*.fdb
+*.FBK
+*.fbk
