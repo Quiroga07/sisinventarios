@@ -14,11 +14,11 @@ use PHPUnit\Framework\TestCase;
 class LineasTrasladoTest extends TestCase
 {
     private const ORIGEN = [
-        'LINK' => '2080100000053', 'DETALLE' => 'Ajinomen Gallina 50g', 'UNIDAD' => 'NIU', 'PC' => '3.400000', 'PV' => '4.500000',
+        'LINK' => '2080100000053', 'DETALLE' => 'Ajinomen Gallina 50g', 'UNIDAD' => 'NIU', 'PC' => '3.400000', 'PV' => '3.400000', 'PU' => '4.500000',
     ];
 
     private const DESTINO = [
-        'LINK' => '2080100000054', 'DETALLE' => 'Ajinomen Gallina Picante 50g', 'UNIDAD' => 'NIU', 'PC' => '3.400000', 'PV' => '4.500000',
+        'LINK' => '2080100000054', 'DETALLE' => 'Ajinomen Gallina Picante 50g', 'UNIDAD' => 'NIU', 'PC' => '3.400000', 'PV' => '3.400000', 'PU' => '4.500000',
     ];
 
     /** Columnas de traslados.xlsx que graba el sistema (sin las COMPUTED BY ni las que quedan en NULL por defecto). */
@@ -74,7 +74,7 @@ class LineasTrasladoTest extends TestCase
     public function test_la_diferencia_cuadra_cuando_cambian_cantidad_y_costo(): void
     {
         // 1 caja (PC 40) se traslada como 12 unidades (PC 3.4): 12 × 3.4 = 40.8, falta -0.8 para cuadrar.
-        $caja = ['LINK' => '2080100000060', 'DETALLE' => 'Ajinomen caja x12', 'UNIDAD' => 'CAJ', 'PC' => '40', 'PV' => '50'];
+        $caja = ['LINK' => '2080100000060', 'DETALLE' => 'Ajinomen caja x12', 'UNIDAD' => 'CAJ', 'PC' => '40', 'PV' => '40', 'PU' => '50'];
 
         [$origen, $destino, $diferencia] = LineasTraslado::construir($caja, self::DESTINO, '1', '12', [10, 11, 12], 'ALMACEN1', Carbon::today());
 
