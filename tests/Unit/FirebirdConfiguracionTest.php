@@ -23,7 +23,8 @@ class FirebirdConfiguracionTest extends TestCase
         $config = config('database.connections.firebird');
 
         $this->assertSame('firebird', $config['driver']);
-        $this->assertNotEmpty($config['host']);
+        // Host vacío = modo embebido para desarrollo local (ver App\Database\FirebirdConnector).
+        $this->assertIsString($config['host']);
         $this->assertEquals('3050', $config['port']);
         $this->assertMatchesRegularExpression('/\.fdb$/i', $config['database']);
     }
