@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f172a">
+    <title>Boceto · Diseño general · SisInventarios</title>
+    <!-- Usa el CSS real del sistema: lo que se ve aquí es lo que se ve en la app. -->
+    <link rel="stylesheet" href="../../public/css/app.css">
+</head>
+<body>
+<!--
+    Boceto del diseño general (layouts/app.blade.php + public/css/app.css).
+    Ábrelo en el navegador y achica la ventana: debajo de 960 px el menú pasa a hamburguesa
+    y debajo de 641 px las tablas se muestran como tarjetas.
+    El menú muestra lo que ve un ADMIN; un usuario ALMACEN no ve Cuentas, Registro ni Estado.
+-->
+<header class="barra" id="barra">
+    <div class="contenido">
+        <a class="marca" href="#">SisInventarios</a>
+        <button type="button" class="menu-boton" id="menu-boton" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
+            <span class="menu-icono" aria-hidden="true"></span>
+        </button>
+        <div class="menu" id="menu">
+            <nav aria-label="Principal">
+                <a href="#" class="activo">Ajuste de stock</a>
+                <a href="#">Entradas/Salidas</a>
+                <a href="#">Traslados</a>
+                <a href="#">Cuentas</a>
+                <a href="#">Registro</a>
+                <a href="#">Estado</a>
+            </nav>
+            <div class="sesion">
+                <span class="usuario">SYSDBA <span class="rol">ADMIN</span></span>
+                <form><button type="button">Salir</button></form>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="contenido">
+    <h1>Ajuste de stock</h1>
+    <p class="suave">Busca el producto, escribe el stock contado y registra el ajuste.</p>
+
+    <div class="panel exito" role="status">Ajuste registrado (sobrante 4): stock 0 → 4. DUAL 642960</div>
+
+    <div class="tabla-scroll lista-ajuste">
+        <table class="tabla-tarjetas">
+            <thead><tr><th>Producto</th><th>Detalle</th><th class="num">Cantidad</th></tr></thead>
+            <tbody>
+                <tr class="seleccionada"><td class="principal">7750000000016</td><td data-titulo="Detalle">CHOCOLATE BON O BON 15G</td><td data-titulo="Cantidad" class="num">4</td></tr>
+                <tr><td class="principal">2080100000053</td><td data-titulo="Detalle">AJINOMEN GALLINA 50G</td><td data-titulo="Cantidad" class="num">18</td></tr>
+                <tr><td class="principal">2080100000054</td><td data-titulo="Detalle">AJINOMEN GALLINA PICANTE 50G</td><td data-titulo="Cantidad" class="num negativo">-2</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <form class="fila-ajuste" onsubmit="return false">
+        <button class="boton" type="submit">Buscar</button>
+        <input type="search" placeholder="Código o descripción">
+    </form>
+
+    <form class="panel" onsubmit="return false">
+        <p class="suave">Seleccionado: <strong>CHOCOLATE BON O BON 15G</strong> (stock 0)</p>
+        <label class="campo">Ajustar cantidad de stock (stock final contado)
+            <input type="number" value="4" min="0" inputmode="decimal">
+        </label>
+        <div class="acciones">
+            <button class="boton" type="submit">Registrar</button>
+            <button class="boton secundario" type="button">Cancelar</button>
+        </div>
+    </form>
+</main>
+
+<script>
+    (() => {
+        const barra = document.getElementById('barra');
+        const boton = document.getElementById('menu-boton');
+        const alternar = abrir => {
+            barra.classList.toggle('abierto', abrir);
+            boton.setAttribute('aria-expanded', abrir);
+            boton.setAttribute('aria-label', abrir ? 'Cerrar menú' : 'Abrir menú');
+        };
+        boton.addEventListener('click', () => alternar(!barra.classList.contains('abierto')));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') alternar(false); });
+        if (location.hash === '#menu') alternar(true); // diseno-general.html#menu abre el menú (para las capturas)
+    })();
+</script>
+</body>
+</html>
