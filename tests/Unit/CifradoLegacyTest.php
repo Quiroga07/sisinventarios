@@ -85,4 +85,23 @@ class CifradoLegacyTest extends TestCase
     {
         $this->assertNotSame(CifradoLegacy::encriptar('clave'), CifradoLegacy::encriptar('CLAVE'));
     }
+
+    public function test_coincide_caracter_por_caracter_con_el_archivo_cifrado_pas(): void
+    {
+        $ruta = dirname(__DIR__, 2).'/docs/examen/insumos/cifrado.pas';
+        $this->assertFileExists($ruta);
+
+        $pascal = file_get_contents($ruta);
+        $inicio = strpos($pascal, 'function uencriptasimple2');
+        $fin = strpos($pascal, 'function udesencriptasimple2');
+        $bloque = substr($pascal, $inicio, $fin - $inicio);
+
+        preg_match_all("/if S='(.)' Then T:='(.)';/", $bloque, $coincidencias, PREG_SET_ORDER);
+        $this->assertCount(79, $coincidencias);
+
+        foreach ($coincidencias as [, $original, $cifrado]) {
+            $this->assertSame($cifrado, CifradoLegacy::encriptar($original), "Fallo al cifrar {$original}");
+            $this->assertSame($original, CifradoLegacy::desencriptar($cifrado), "Fallo al descifrar {$cifrado}");
+        }
+    }
 }
