@@ -2,7 +2,7 @@
 
 namespace Tests\Integration;
 
-use App\Enums\TipoMovimiento;
+use App\Enums\MotivoMovimiento;
 use App\Models\Cuenta;
 use App\Models\Registro;
 use App\Services\Almacen\RegistrarMovimiento;
@@ -12,7 +12,7 @@ use Tests\TestCase;
 use Throwable;
 
 /**
- * Escritura real de movimientos de almacén, SOLO contra la copia STORE_PRUEBAS.FDB.
+ * Escritura real de salidas y entradas, SOLO contra la copia STORE_PRUEBAS.FDB.
  * Cada prueba corre dentro de una transacción que se revierte al terminar.
  */
 class AlmacenEscrituraTest extends TestCase
@@ -63,110 +63,141 @@ class AlmacenEscrituraTest extends TestCase
         return (string) Cuenta::whereKey($producto->NOREG)->value('CANTIDAD');
     }
 
-    private function registrar(TipoMovimiento $tipo, array $items): int
+    private function registrar(MotivoMovimiento $motivo, array $items, array $cabecera = []): int
     {
-        return app(RegistrarMovimiento::class)->ejecutar($tipo, $items, 'pruebas');
+        return app(RegistrarMovimiento::class)->ejecutar($motivo, $cabecera + [
+            'glosa' => 'POR CONTEO EN PRODUCTOS',
+            'tipo_doc' => 'Doc',
+            'documento' => '123456',
+            'turno' => 0,
+            'fecha' => now()->startOfDay(),
+        ], $items, 'pruebas');
     }
 
-    public function test_salida_descuenta_stock_y_graba_dos_lineas(): void
+    public function test_merma_graba_las_dos_lineas_de_salidas_xlsx(): void
     {
-        $producto = $this->productoConStock(2);
+        $producto = $this->productoConStock(4);
         $antes = $this->stock($producto);
 
-        $dual = $this->registrar(TipoMovimiento::Salida, [['producto' => $producto->NOREG, 'cantidad' => '2']]);
+        $dual = $this->registrar(MotivoMovimiento::Merma, [['producto' => $producto->NOREG, 'cantidad' => '4']]);
 
-        $this->assertSame(bcsub($antes, '2', 6), bcadd($this->stock($producto), '0', 6), 'El trigger no descontó el stock.');
+        $this->assertSame(bcsub($antes, '4', 6), bcadd($this->stock($producto), '0', 6), 'El trigger no descontó el stock.');
 
         $lineas = Registro::where('DUAL', $dual)->orderBy('NOREG')->get();
         $this->assertCount(2, $lineas);
-        $this->assertSame(config('inventario.cuenta_contrapartida'), $lineas[0]->ULINK);
+        $this->assertSame($dual + 1, (int) $lineas[0]->NOREG, 'El DUAL se toma del generador antes de las líneas.');
+        $this->assertSame('593109', $lineas[0]->ULINK);
         $this->assertSame($producto->LINK, $lineas[1]->ULINK);
-        $this->assertStringStartsWith('Salidas  2 ', $lineas[0]->DETALLE);
-        $this->assertStringStartsWith('Stock Salidas  2 ', $lineas[1]->DETALLE);
+        $this->assertStringStartsWith('Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 4 ', $lineas[0]->DETALLE);
+        $this->assertStringStartsWith('Stock Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 4 ', $lineas[1]->DETALLE);
+        $this->assertLessThanOrEqual(64, mb_strlen($lineas[1]->DETALLE));
         $this->assertEqualsWithDelta(0, (float) $lineas->sum('MONTO'), 0.000001);
-        $this->assertSame('PRUEBAS', $lineas[0]->NICK);
 
         foreach ($lineas as $linea) {
+            $this->assertSame('PRUEBAS', $linea->NICK);
+            $this->assertSame('PRUEBAS', $linea->CODIGO_VENDEDOR);
             $this->assertSame(3, (int) $linea->TIPO_SESION);
-            $this->assertSame(0, (int) $linea->TIPOOPERACION);
+            $this->assertSame(0, (int) $linea->TURNO);
+            $this->assertNull($linea->TIPOOPERACION);
+            $this->assertNull($linea->NUMOP);
             $this->assertSame(now()->toDateString(), $linea->FECHA->toDateString());
         }
     }
 
-    public function test_sobrante_aumenta_stock(): void
+    public function test_sobrantes_aumenta_stock(): void
     {
         $producto = $this->productoConStock(0);
         $antes = $this->stock($producto);
 
-        $this->registrar(TipoMovimiento::Sobrante, [['producto' => $producto->NOREG, 'cantidad' => '3.5']]);
+        $dual = $this->registrar(MotivoMovimiento::Sobrantes, [['producto' => $producto->NOREG, 'cantidad' => '3.5']]);
 
         $this->assertSame(bcadd($antes, '3.5', 6), bcadd($this->stock($producto), '0', 6));
+        $this->assertSame('5932', Registro::where('DUAL', $dual)->orderBy('NOREG')->value('ULINK'));
     }
 
-    public function test_salida_sin_stock_suficiente_no_graba_nada(): void
+    public function test_permite_stock_negativo_como_el_sistema_anterior(): void
+    {
+        $this->assertTrue(app(RegistrarMovimiento::class)->baseDePermiteStockNegativo(DB::connection('firebird')),
+            'STOREF tiene PERMITIR_STOCK_NEGATIVO = SI.');
+
+        $producto = $this->productoConStock(1);
+        $retirar = bcadd($this->stock($producto), '1', 6);
+
+        $this->registrar(MotivoMovimiento::Merma, [['producto' => $producto->NOREG, 'cantidad' => $retirar]]);
+
+        $this->assertSame(0, bccomp('-1', $this->stock($producto), 6), 'El stock debe quedar en -1.');
+    }
+
+    public function test_si_un_producto_falla_no_graba_nada(): void
     {
         $primero = $this->productoConStock(1);
-        $segundo = $this->productoConStock(1, [$primero->NOREG]);
+        $noProducto = Cuenta::where('LINK', '5932')->value('NOREG');
         $stockPrimero = $this->stock($primero);
         $ultimo = Registro::max('NOREG');
 
         try {
-            $this->registrar(TipoMovimiento::Salida, [
+            $this->registrar(MotivoMovimiento::Salidas, [
                 ['producto' => $primero->NOREG, 'cantidad' => '1'],
-                ['producto' => $segundo->NOREG, 'cantidad' => bcadd($this->stock($segundo), '1', 6)],
+                ['producto' => $noProducto, 'cantidad' => '1'],
             ]);
-            $this->fail('Debió rechazar la salida por stock insuficiente.');
+            $this->fail('Debió rechazar la cuenta que no es producto.');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('items.1.cantidad', $e->errors());
+            $this->assertArrayHasKey('items.1.producto', $e->errors());
         }
 
         $this->assertSame($ultimo, Registro::max('NOREG'), 'Se grabaron líneas pese al error.');
         $this->assertSame($stockPrimero, $this->stock($primero), 'El primer producto no debió cambiar.');
     }
 
-    public function test_varios_productos_y_repetidos_se_agrupan(): void
+    public function test_varios_productos_graba_primero_las_contrapartidas(): void
     {
         $a = $this->productoConStock(5);
         $b = $this->productoConStock(5, [$a->NOREG]);
         $stockA = $this->stock($a);
 
-        $dual = $this->registrar(TipoMovimiento::Salida, [
+        $dual = $this->registrar(MotivoMovimiento::Salidas, [
             ['producto' => $a->NOREG, 'cantidad' => '1'],
             ['producto' => $b->NOREG, 'cantidad' => '1'],
             ['producto' => $a->NOREG, 'cantidad' => '2'],
         ]);
 
-        $this->assertSame(4, Registro::where('DUAL', $dual)->count(), 'Dos productos = dos pares de líneas.');
+        $ulinks = Registro::where('DUAL', $dual)->orderBy('NOREG')->pluck('ULINK')->all();
+        $this->assertSame(['5932', '5932', $a->LINK, $b->LINK], $ulinks, 'Como el sistema anterior: contrapartidas y luego productos.');
         $this->assertSame(bcsub($stockA, '3', 6), bcadd($this->stock($a), '0', 6));
     }
 
     public function test_rechaza_cuentas_que_no_son_productos(): void
     {
-        $contrapartida = Cuenta::where('LINK', config('inventario.cuenta_contrapartida'))->first();
+        // 5932 "Utilidades Empresa" no es producto (593109 "Mermas" figura con ESPRODUCTO = 1 en la base).
+        $contrapartida = Cuenta::where('LINK', '5932')->first();
 
         $this->expectException(ValidationException::class);
-        $this->registrar(TipoMovimiento::Sobrante, [['producto' => $contrapartida->NOREG, 'cantidad' => '1']]);
+        $this->registrar(MotivoMovimiento::Sobrantes, [['producto' => $contrapartida->NOREG, 'cantidad' => '1']]);
     }
 
-    public function test_formulario_completo_por_http(): void
+    public function test_formulario_completo_por_http_usa_el_usuario_logueado(): void
     {
         $producto = $this->productoConStock(1);
+        $ultimo = (int) Registro::max('NOREG');
 
         $respuesta = $this->post('/almacen', [
-            'tipo' => 'salida',
-            'usuario' => 'pruebas',
+            'clase' => 'salida',
+            'tipo_mov' => 'merma',
+            'glosa' => 'por conteo',
+            'tipo_doc' => 'Doc',
+            'documento' => '777',
+            'turno' => 1,
+            'fecha' => now()->toDateString(),
             'items' => [['producto' => $producto->NOREG, 'cantidad' => '1']],
         ]);
 
-        $respuesta->assertRedirect()->assertSessionHas('exito');
+        $respuesta->assertRedirect('/almacen/nuevo')->assertSessionHas('exito');
+        $this->followRedirects($respuesta)->assertOk()->assertSee('Salida registrada');
 
-        $this->followRedirects($respuesta)
-            ->assertOk()
-            ->assertSee('Movimiento de almacén registrado')
-            ->assertSee('Almacén')
-            ->assertSee('Líneas de la operación');
-
-        $this->assertSame('PRUEBAS', session('almacen.usuario'));
+        $lineas = Registro::where('NOREG', '>', $ultimo)->where('DETALLE', 'like', 'Merma POR CONTEO Doc Nº777;%')->get();
+        $this->assertCount(1, $lineas);
+        $this->assertSame(self::USUARIO_PRUEBAS, $lineas[0]->NICK);
+        $this->assertSame(1, (int) $lineas[0]->TURNO);
     }
 
     public function test_busqueda_de_productos_json(): void
@@ -175,6 +206,6 @@ class AlmacenEscrituraTest extends TestCase
 
         $this->getJson('/almacen/productos?q='.urlencode($producto->DETALLE))
             ->assertOk()
-            ->assertJsonFragment(['noreg' => $producto->NOREG]);
+            ->assertJsonFragment(['noreg' => $producto->NOREG, 'link' => $producto->LINK]);
     }
 }

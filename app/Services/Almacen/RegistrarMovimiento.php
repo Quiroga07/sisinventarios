@@ -2,48 +2,49 @@
 
 namespace App\Services\Almacen;
 
-use App\Enums\TipoMovimiento;
+use App\Enums\MotivoMovimiento;
 use App\Models\Cuenta;
-use Carbon\CarbonInterface;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Graba un ajuste de almacén (salida o sobrante) en REGISTRO.
+ * Graba una salida o entrada de productos en REGISTRO, compatible con el sistema anterior.
  *
- * Es el único punto de la aplicación que escribe en la base. Todo ocurre en una transacción:
- * si un producto falla, no se graba nada.
+ * Todo ocurre en una transacción: si un producto falla, no se graba nada.
+ * Solo hace INSERT; los triggers RECALCULO_R_* actualizan el stock y el saldo en CUENTAS.
  */
 class RegistrarMovimiento
 {
     public function __construct(private readonly ConnectionResolverInterface $db) {}
 
     /**
+     * @param  array{glosa?: ?string, tipo_doc?: ?string, documento?: ?string, turno: int, fecha: \Carbon\CarbonInterface}  $cabecera
      * @param  array<int, array{producto: int|string, cantidad: string|int|float}>  $items  producto = CUENTAS.NOREG
      * @return int DUAL de la operación (agrupa todas sus líneas)
      *
      * @throws ValidationException si un producto no existe, no es producto o no tiene stock suficiente
      */
-    public function ejecutar(TipoMovimiento $tipo, array $items, string $usuario, ?CarbonInterface $fecha = null): int
+    public function ejecutar(MotivoMovimiento $motivo, array $cabecera, array $items, string $usuario): int
     {
         $config = config('inventario');
-        $fecha ??= Carbon::today();
-        $usuario = mb_strtoupper(trim($usuario));
+        $cabecera['usuario'] = mb_strtoupper(trim($usuario));
         $items = $this->agrupar($items);
 
         $conexion = $this->db->connection('firebird');
 
-        return $conexion->transaction(function () use ($conexion, $tipo, $items, $usuario, $fecha, $config) {
-            $this->verificarContrapartida($conexion, $config['cuenta_contrapartida']);
+        return $conexion->transaction(function () use ($conexion, $motivo, $cabecera, $items, $config) {
+            $cabecera['cuenta'] = $this->cuentaContrapartida($conexion, $motivo);
+            $permitirNegativo = $config['permitir_stock_negativo'] || $this->baseDePermiteStockNegativo($conexion);
 
+            // Igual que el sistema anterior: el DUAL es un número del generador tomado antes de las líneas.
             $dual = $this->siguienteNumero($conexion, $config['generador']);
 
+            $productos = [];
             foreach ($items as $indice => [$noreg, $cantidad]) {
                 $producto = $this->bloquearProducto($conexion, $noreg, $indice);
 
-                if ($tipo === TipoMovimiento::Salida && ! $config['permitir_stock_negativo']
+                if ($motivo->esSalida() && ! $permitirNegativo
                     && bccomp($cantidad, LineasMovimiento::decimal((string) $producto['CANTIDAD']), 6) > 0) {
                     throw ValidationException::withMessages([
                         "items.$indice.cantidad" => sprintf(
@@ -55,20 +56,53 @@ class RegistrarMovimiento
                     ]);
                 }
 
-                $lineas = LineasMovimiento::construir(
-                    $tipo, $producto, $cantidad, $dual,
-                    $this->siguienteNumero($conexion, $config['generador']),
-                    $this->siguienteNumero($conexion, $config['generador']),
-                    $usuario, $fecha, $config,
-                );
+                $productos[] = [$producto, $cantidad];
+            }
 
-                // Los triggers RECALCULO_R_INSERTAR actualizan CUENTAS.CANTIDAD y MONTO.
-                $conexion->table('REGISTRO')->insert($lineas[0]);
-                $conexion->table('REGISTRO')->insert($lineas[1]);
+            $noregs = [];
+            for ($i = 0; $i < 2 * count($productos); $i++) {
+                $noregs[] = $this->siguienteNumero($conexion, $config['generador']);
+            }
+
+            foreach (LineasEntradaSalida::construir($motivo, $cabecera, $productos, $dual, $noregs) as $linea) {
+                $conexion->table('REGISTRO')->insert($linea);
             }
 
             return $dual;
         });
+    }
+
+    /**
+     * El sistema anterior deja el stock en negativo si CONFIGURACION lo permite
+     * (SISTEMA / PERMITIR_STOCK_NEGATIVO = SI): salidas.xlsx retira 4 unidades de un producto sin stock.
+     */
+    public function baseDePermiteStockNegativo(ConnectionInterface $conexion): bool
+    {
+        $valor = $conexion->table('CONFIGURACION')
+            ->where('CATEGORIA', 'SISTEMA')
+            ->where('PARAMETRO', 'PERMITIR_STOCK_NEGATIVO')
+            ->value('VALOR');
+
+        return mb_strtoupper(trim((string) $valor)) === 'SI';
+    }
+
+    /**
+     * Cuenta contrapartida configurada en el sistema anterior (CONFIGURACION), o la de por defecto.
+     */
+    public function cuentaContrapartida(ConnectionInterface $conexion, MotivoMovimiento $motivo): string
+    {
+        $configurada = $conexion->table('CONFIGURACION')
+            ->where('CATEGORIA', 'CUENTAS')
+            ->where('PARAMETRO', $motivo->parametro())
+            ->value('VALOR');
+
+        $link = trim((string) $configurada) ?: $motivo->cuentaPorDefecto();
+
+        if ($conexion->table('CUENTAS')->where('LINK', $link)->value('NOREG') === null) {
+            throw new \RuntimeException("No existe la cuenta contrapartida $link ({$motivo->parametro()}) en CUENTAS.");
+        }
+
+        return $link;
     }
 
     /**
@@ -112,13 +146,6 @@ class RegistrarMovimiento
         }
 
         return (array) $fila;
-    }
-
-    private function verificarContrapartida(ConnectionInterface $conexion, string $link): void
-    {
-        if ($conexion->table('CUENTAS')->where('LINK', $link)->value('NOREG') === null) {
-            throw new \RuntimeException("No existe la cuenta contrapartida $link en CUENTAS.");
-        }
     }
 
     private function siguienteNumero(ConnectionInterface $conexion, string $generador): int
