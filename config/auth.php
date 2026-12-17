@@ -60,9 +60,10 @@ return [
     */
 
     'providers' => [
+        // Usuarios y claves del sistema anterior: tabla FBUSERSV4, clave cifrada con cifrado.pas (no bcrypt).
         'users' => [
-            'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'driver' => 'legacy',
+            'model' => App\Models\UsuarioLegacy::class,
         ],
 
         // 'users' => [

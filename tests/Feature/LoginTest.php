@@ -23,7 +23,7 @@ class LoginTest extends TestCase
 
     public function test_las_paginas_del_sistema_exigen_sesion(): void
     {
-        foreach (['/', '/estado', '/cuentas', '/cuentas/1', '/registros', '/registros/1', '/almacen/nuevo', '/almacen/productos?q=x'] as $url) {
+        foreach (['/', '/estado', '/cuentas', '/cuentas/1', '/registros', '/registros/1', '/almacen/nuevo', '/almacen/productos?q=x', '/ajuste-stock'] as $url) {
             $this->get($url)->assertRedirect('/login');
         }
 
@@ -51,8 +51,14 @@ class LoginTest extends TestCase
 
     public function test_un_usuario_autenticado_no_ve_el_login(): void
     {
-        $this->actingAs((new \App\Models\User)->forceFill(['id' => 0, 'username' => 'X']));
+        $this->actingAs($this->usuarioDePrueba('ADMIN'));
 
         $this->get('/login')->assertRedirect('/');
+    }
+
+    public function test_el_login_no_ofrece_mantener_sesion(): void
+    {
+        // FBUSERSV4 no tiene remember_token.
+        $this->get('/login')->assertOk()->assertDontSee('name="recordar"', false);
     }
 }

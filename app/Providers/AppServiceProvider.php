@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Auth\LegacyUserProvider;
 use App\Database\FirebirdConnection;
+use App\Database\FirebirdConnector;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -18,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
         Connection::resolverFor('firebird', function ($connection, $database, $prefix, $config) {
             return new FirebirdConnection($connection, $database, $prefix, $config);
         });
+
+        // Conector propio: igual al del paquete, pero con DB_HOST vacío abre la base en modo embebido.
+        $this->app->bind('db.connector.firebird', FirebirdConnector::class);
     }
 
     /**
@@ -25,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Login con los usuarios del sistema anterior (FBUSERSV4 + cifrado.pas). Ver config/auth.php.
+        Auth::provider('legacy', fn () => new LegacyUserProvider);
     }
 }

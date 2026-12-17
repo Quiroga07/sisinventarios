@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\UsuarioLegacy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +13,10 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Login con el sistema de autenticación propio de Laravel (guard "web", sesión).
+ * Login con los usuarios del sistema anterior (FBUSERSV4) usando el guard "web" de Laravel.
+ *
+ * La clave se valida con App\Auth\LegacyUserProvider (cifrado.pas, no bcrypt).
+ * Solo ingresan las categorías con rol web (ADMIN o ALMACEN, ver config/inventario.php).
  */
 class LoginController extends Controller
 {
@@ -27,15 +31,15 @@ class LoginController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $datos = $request->validate([
-            'username' => ['required', 'string', 'max:32'],
+            'username' => ['required', 'string', 'max:'.UsuarioLegacy::LARGO_NICK],
             'password' => ['required', 'string', 'max:255'],
         ], [], [
             'username' => 'usuario',
             'password' => 'contraseña',
         ]);
 
-        $usuario = mb_strtoupper(trim($datos['username']));
-        $llave = Str::transliterate($usuario.'|'.$request->ip());
+        $nick = mb_strtoupper(trim($datos['username']));
+        $llave = Str::transliterate($nick.'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($llave, self::MAX_INTENTOS)) {
             throw ValidationException::withMessages([
@@ -43,7 +47,10 @@ class LoginController extends Controller
             ]);
         }
 
-        if (! Auth::attempt(['username' => $usuario, 'password' => $datos['password']], $request->boolean('recordar'))) {
+        $proveedor = Auth::guard()->getProvider();
+        $usuario = $proveedor->retrieveByCredentials(['username' => $nick]);
+
+        if (! $usuario || ! $proveedor->validateCredentials($usuario, ['password' => $datos['password']])) {
             RateLimiter::hit($llave);
 
             throw ValidationException::withMessages([
@@ -51,10 +58,24 @@ class LoginController extends Controller
             ]);
         }
 
+        if ($usuario->rol === null) {
+            throw ValidationException::withMessages([
+                'username' => 'Tu usuario ('.trim((string) $usuario->CATEGORIA).') no tiene acceso al sistema web. Solo ingresan ADMIN y ALMACEN.',
+            ]);
+        }
+
         RateLimiter::clear($llave);
+        Auth::login($usuario);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('cuentas.index'));
+        if ($usuario->esAdmin()) {
+            return redirect()->intended(route('cuentas.index'));
+        }
+
+        // ALMACEN: la página pedida antes del login puede ser solo de ADMIN, así que va a su pantalla principal.
+        $request->session()->forget('url.intended');
+
+        return redirect()->route('ajuste.index');
     }
 
     public function destroy(Request $request): RedirectResponse
