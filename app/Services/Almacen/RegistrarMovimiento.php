@@ -35,6 +35,7 @@ class RegistrarMovimiento
 
         return $conexion->transaction(function () use ($conexion, $motivo, $cabecera, $items, $config) {
             $cabecera['cuenta'] = $this->cuentaContrapartida($conexion, $motivo);
+            $permitirNegativo = $config['permitir_stock_negativo'] || $this->baseDePermiteStockNegativo($conexion);
 
             // Igual que el sistema anterior: el DUAL es un número del generador tomado antes de las líneas.
             $dual = $this->siguienteNumero($conexion, $config['generador']);
@@ -43,7 +44,7 @@ class RegistrarMovimiento
             foreach ($items as $indice => [$noreg, $cantidad]) {
                 $producto = $this->bloquearProducto($conexion, $noreg, $indice);
 
-                if ($motivo->esSalida() && ! $config['permitir_stock_negativo']
+                if ($motivo->esSalida() && ! $permitirNegativo
                     && bccomp($cantidad, LineasMovimiento::decimal((string) $producto['CANTIDAD']), 6) > 0) {
                     throw ValidationException::withMessages([
                         "items.$indice.cantidad" => sprintf(
@@ -69,6 +70,20 @@ class RegistrarMovimiento
 
             return $dual;
         });
+    }
+
+    /**
+     * El sistema anterior deja el stock en negativo si CONFIGURACION lo permite
+     * (SISTEMA / PERMITIR_STOCK_NEGATIVO = SI): salidas.xlsx retira 4 unidades de un producto sin stock.
+     */
+    public function baseDePermiteStockNegativo(ConnectionInterface $conexion): bool
+    {
+        $valor = $conexion->table('CONFIGURACION')
+            ->where('CATEGORIA', 'SISTEMA')
+            ->where('PARAMETRO', 'PERMITIR_STOCK_NEGATIVO')
+            ->value('VALOR');
+
+        return mb_strtoupper(trim((string) $valor)) === 'SI';
     }
 
     /**

@@ -115,21 +115,34 @@ class AlmacenEscrituraTest extends TestCase
         $this->assertSame('5932', Registro::where('DUAL', $dual)->orderBy('NOREG')->value('ULINK'));
     }
 
-    public function test_salida_sin_stock_suficiente_no_graba_nada(): void
+    public function test_permite_stock_negativo_como_el_sistema_anterior(): void
+    {
+        $this->assertTrue(app(RegistrarMovimiento::class)->baseDePermiteStockNegativo(DB::connection('firebird')),
+            'STOREF tiene PERMITIR_STOCK_NEGATIVO = SI.');
+
+        $producto = $this->productoConStock(1);
+        $retirar = bcadd($this->stock($producto), '1', 6);
+
+        $this->registrar(MotivoMovimiento::Merma, [['producto' => $producto->NOREG, 'cantidad' => $retirar]]);
+
+        $this->assertSame(0, bccomp('-1', $this->stock($producto), 6), 'El stock debe quedar en -1.');
+    }
+
+    public function test_si_un_producto_falla_no_graba_nada(): void
     {
         $primero = $this->productoConStock(1);
-        $segundo = $this->productoConStock(1, [$primero->NOREG]);
+        $noProducto = Cuenta::where('LINK', '5932')->value('NOREG');
         $stockPrimero = $this->stock($primero);
         $ultimo = Registro::max('NOREG');
 
         try {
             $this->registrar(MotivoMovimiento::Salidas, [
                 ['producto' => $primero->NOREG, 'cantidad' => '1'],
-                ['producto' => $segundo->NOREG, 'cantidad' => bcadd($this->stock($segundo), '1', 6)],
+                ['producto' => $noProducto, 'cantidad' => '1'],
             ]);
-            $this->fail('Debió rechazar la salida por stock insuficiente.');
+            $this->fail('Debió rechazar la cuenta que no es producto.');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('items.1.cantidad', $e->errors());
+            $this->assertArrayHasKey('items.1.producto', $e->errors());
         }
 
         $this->assertSame($ultimo, Registro::max('NOREG'), 'Se grabaron líneas pese al error.');

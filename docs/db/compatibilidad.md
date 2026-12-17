@@ -79,4 +79,7 @@ select * from REGISTRO where DUAL in (7939, 40934, 44942) order by DUAL, NOREG;
 
 Prueba: `tests/Unit/LineasSalidaCompatibleTest.php` compara campo por campo con `salidas.xlsx` y con los asientos 7939 y 44942.
 
+**Stock negativo:** el sistema anterior lo permite (`CONFIGURACION` SISTEMA / `PERMITIR_STOCK_NEGATIVO = SI`;
+`salidas.xlsx` retira 4 unidades de un producto con stock 0). La web lee ese parámetro y hace lo mismo; si vale `NO`, rechaza la salida.
+
 **Supuesto a confirmar:** no hay en la base ninguna entrada con glosa y documento. La entrada usa el mismo formato que la salida del Excel.
