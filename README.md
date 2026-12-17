@@ -3,6 +3,8 @@
 Sistema de inventario web (Laravel 12, MVC) sobre la base Firebird `store.fdb`.
 Interfaz responsiva para navegadores de Android, iOS, Windows y Linux.
 
+Guía del backend para el equipo (mapa del código, flujo del ajuste y contrato con el frontend): [docs/backend.md](docs/backend.md).
+
 ## Requisitos
 
 - PHP 8.3 con `extension=pdo_firebird` habilitada en `php.ini`
@@ -113,6 +115,6 @@ Para crear o renovar la copia (con la contraseña de SYSDBA en `ISC_PASSWORD`):
 ```bash
 set ISC_USER=SYSDBA
 set ISC_PASSWORD=tu_clave
-"C:\Program Files\Firebird\Firebird_2_5\bin\gbak.exe" -b -g localhost:C:/Ecorsasoft/STORE.FDB storage/firebird/STORE_PRUEBAS.FBK
-"C:\Program Files\Firebird\Firebird_2_5\bin\gbak.exe" -rep storage/firebird/STORE_PRUEBAS.FBK localhost:C:/laragon/www/sisinventarios/storage/firebird/STORE_PRUEBAS.FDB
+"C:\Program Files\Firebird\Firebird_3_0\gbak.exe" -b -g localhost:C:/Ecorsasoft/STORE.FDB storage/firebird/STORE_PRUEBAS.FBK
+"C:\Program Files\Firebird\Firebird_3_0\gbak.exe" -rep storage/firebird/STORE_PRUEBAS.FBK localhost:C:/laragon/www/sisinventarios/storage/firebird/STORE_PRUEBAS.FDB
 ```
