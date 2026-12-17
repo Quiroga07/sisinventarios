@@ -83,8 +83,8 @@
         <div class="mov-producto">
             <div class="buscador campo">
                 <label for="buscar-producto">Producto</label>
-                <input type="search" id="buscar-producto" placeholder="Código de barras o descripción"
-                       autocomplete="off" data-url="{{ route('almacen.buscar') }}">
+                <input type="search" id="buscar-producto" placeholder="Código de barras o términos con ; (ajinomen;gallina)"
+                       autocomplete="off" data-url="{{ route('buscador.productos') }}">
                 <ul class="resultados" id="resultados" aria-live="polite"></ul>
                 {{-- Buscador compartido (Buscador.jpg): términos separados por ";" y selector de almacén. --}}
                 @include('partials.buscador-producto', ['id' => 'salida'])
@@ -250,7 +250,8 @@
 
             const respuesta = await fetch(`${buscador.dataset.url}?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
             if (!respuesta.ok) return;
-            ultimaLista = await respuesta.json();
+            // Buscador compartido: admite términos separados por ";" (ajinomen;gallina).
+            ultimaLista = (await respuesta.json()).map(p => ({ ...p, codigo: p.producto, costo: p.pc }));
 
             resultados.replaceChildren(...ultimaLista.map(p => {
                 const li = document.createElement('li');

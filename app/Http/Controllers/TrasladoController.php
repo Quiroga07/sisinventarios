@@ -78,7 +78,8 @@ class TrasladoController extends Controller
                 LineasTraslado::cantidadTexto($resultado['stock_origen']),
                 LineasTraslado::cantidadTexto($resultado['stock_destino']),
             ),
-            'url' => route('registros.show', $resultado['dual']),
+            // /registros es solo de ADMIN: a ALMACEN no se le ofrece el enlace (daría 403).
+            'url' => $request->user()?->esAdmin() ? route('registros.show', $resultado['dual']) : null,
         ], 201);
     }
 }
