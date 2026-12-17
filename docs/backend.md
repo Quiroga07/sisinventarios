@@ -8,7 +8,7 @@ Esta guía resume cómo está armado el backend del proyecto base y cómo extend
 
 | Ruta | Controlador | Servicio / modelo | Tabla | Vista |
 |---|---|---|---|---|
-| `GET /login`, `POST /login`, `POST /logout` | `Auth/LoginController` | `User` (auth de Laravel) | `users` | `auth/login` |
+| `GET /login`, `POST /login`, `POST /logout` | `Auth/LoginController` | `Auth/LegacyUserProvider`, `Models/UsuarioLegacy`, `Support/CifradoLegacy` | `FBUSERSV4` | `auth/login` |
 | `GET /` y `GET /estado` | `EstadoController` | `Services/EstadoBaseDatos` | — | `estado` |
 | `GET /cuentas`, `GET /cuentas/{noreg}` | `CuentaController` | `Models/Cuenta` (solo lectura) | `CUENTAS` | `cuentas/index`, `cuentas/show` |
 | `GET /registros`, `GET /registros/{noreg}` | `RegistroController` | `Models/Registro` (solo lectura) | `REGISTRO` | `registros/index`, `registros/show` |

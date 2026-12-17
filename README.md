@@ -32,17 +32,37 @@ DB_PASSWORD=tu_clave
 DB_CHARSET=UTF8
 ```
 
-`store.fdb` ya contiene metadata y datos. Las únicas migraciones son las del login (tablas `users` y `migrations`):
+La base ya contiene metadata, datos y los usuarios: **no hay migraciones**.
+Para probar los roles en una copia `*PRUEBAS*` puedes crear dos usuarios de prueba (ADMIN y ALMACEN; las claves están en
+`database/seeders/UsuariosPruebaSeeder.php`). El seeder no escribe en ninguna base cuyo nombre no contenga `PRUEBAS`:
 
 ```bash
-php artisan migrate --seed   # crea las tablas y el usuario ADMIN (clave inicial Abcd1234$)
+php artisan db:seed
 ```
 
-### Login
+### Modo embebido (sin clave de SYSDBA)
 
-Todo el sistema exige sesión (middleware `auth` de Laravel). El ingreso es por `username` + contraseña en `/login`,
-con bloqueo de un minuto tras 5 intentos fallidos y opción «Mantener la sesión iniciada».
-El usuario no distingue mayúsculas (se guarda en mayúsculas, como `NICK`); la contraseña sí.
+Si dejas `DB_HOST=` vacío, Laravel abre el archivo `.FDB` directamente con el motor embebido de Firebird 3.0,
+sin pasar por el servidor ni pedir la clave de SYSDBA (`App\Database\FirebirdConnector`). Úsalo solo en tu PC y sobre una copia.
+Junto a `fbclient.dll` (carpeta de `php.exe`) deben estar, copiados de `C:\Program Files\Firebird\Firebird_3_0`:
+`plugins\engine12.dll`, `intl\fbintl.dll`, `intl\fbintl.conf`, `firebird.msg`, `ib_util.dll`, `icu*.dll`, `icudt52l.dat`,
+`msvcp100.dll`, `msvcr100.dll` y `zlib1.dll`, más un `firebird.conf` con `ServerMode = SuperClassic`
+(permite que `php artisan serve` y las pruebas abran la base a la vez). Mientras se usa así, no abras esa misma copia en FlameRobin.
+Además, la base debe estar en formato de Firebird 3.0 (ODS 12): una base de Firebird 2.5 (ODS 11) da *unsupported on-disk structure*.
+
+### Login (requerimiento a)
+
+Se ingresa con los **mismos usuarios y claves del sistema de escritorio**, tabla `FBUSERSV4`:
+
+- `NICK` es el usuario (no distingue mayúsculas ni espacios); la clave sí distingue mayúsculas.
+- `CLAVE` está cifrada con el algoritmo propio de `cifrado.pas` (sustitución carácter por carácter, **no bcrypt**),
+  portado en `App\Support\CifradoLegacy`. `App\Auth\LegacyUserProvider` (driver `legacy` en `config/auth.php`)
+  compara `encriptar(clave ingresada)` con `CLAVE`. El modelo `App\Models\UsuarioLegacy` es de solo lectura.
+- `CATEGORIA` define el rol web (`config/inventario.php`, `roles`):
+  - **ADMIN**: entra a todo;
+  - **ALMACEN**: solo a ajuste de stock, traslados, entradas/salidas y buscador; el resto responde 403 (middleware `rol`);
+  - otras categorías (por ejemplo VENDEDOR) no ingresan. Para darles acceso de almacén: `INVENTARIO_CATEGORIAS_ALMACEN=ALMACEN,VENDEDOR`.
+- Bloqueo de un minuto tras 5 intentos fallidos. No hay «mantener sesión» porque `FBUSERSV4` no tiene `remember_token`.
 
 En Firebird 2.5, la gramática de esquema del paquete no funciona con Laravel 12. `App\Database\Schema\FirebirdSchemaGrammar`
 la reemplaza: los `id` autoincrementales se crean con generador + trigger (`GEN_USERS_ID`, `TRG_USERS_ID_BI`) e
