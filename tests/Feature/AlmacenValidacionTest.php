@@ -40,6 +40,7 @@ class AlmacenValidacionTest extends TestCase
             ->assertSee(['Nº Doc', 'Fecha', 'Turno', 'Detalle Mov.', 'Mañana', 'Merma', 'Sobrantes'])
             ->assertSee(['Código', 'Movimiento', 'Sub_Total', 'Total en Documento'])
             ->assertSee(['Borrar todo', 'Registrar', 'Cancelar'])
+            ->assertSee('data-buscador-abrir="salida"', false)
             ->assertDontSee('Usuario responsable');
     }
 

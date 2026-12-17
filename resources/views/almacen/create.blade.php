@@ -86,6 +86,8 @@
                 <input type="search" id="buscar-producto" placeholder="Código de barras o descripción"
                        autocomplete="off" data-url="{{ route('almacen.buscar') }}">
                 <ul class="resultados" id="resultados" aria-live="polite"></ul>
+                {{-- Buscador compartido (Buscador.jpg): términos separados por ";" y selector de almacén. --}}
+                @include('partials.buscador-producto', ['id' => 'salida'])
                 <div class="elegido suave" id="elegido">Ningún producto seleccionado.</div>
             </div>
             <div class="campo">
@@ -299,6 +301,13 @@
 
         form.addEventListener('submit', e => {
             if (!cuerpo.rows.length) { e.preventDefault(); buscador.focus(); alert('Agrega al menos un producto.'); }
+        });
+
+        // Buscador compartido de Victor: dispara "producto-elegido" con detail = {id, producto}.
+        document.addEventListener('producto-elegido', e => {
+            if (!e.detail || e.detail.id !== 'salida') return;
+            const p = e.detail.producto;
+            elegir({ noreg: p.noreg, link: p.link, codigo: p.producto, detalle: p.detalle, unidad: p.unidad, stock: p.stock, costo: p.pc });
         });
 
         filtrarMotivos();
