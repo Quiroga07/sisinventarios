@@ -210,6 +210,7 @@ fieldset.panel { margin: 0; min-width: 0; }
 .con-unidad input { flex: 1; min-width: 0; }
 .unidad { min-width: 2.5rem; font-weight: 700; color: var(--texto); }
 .resultados strong { font-weight: 600; }
+.buscador .bp-abrir { margin-top: .5rem; width: 100%; } /* botón "Buscar Producto" del buscador compartido */
 .resultados .vacio { padding: .75rem; }
 
 /* ---------- Tablet y PC ---------- */

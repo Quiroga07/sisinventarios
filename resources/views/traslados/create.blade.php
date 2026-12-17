@@ -8,11 +8,17 @@
 
     <div class="panel" id="mensaje" role="status" aria-live="polite" hidden></div>
 
-    {{-- Búsqueda: por ahora /ajuste-stock/productos. Cuando Victor suba el buscador compartido, cada
-         .buscador se reemplaza por @include('partials.buscador-producto', ['id' => 'origen' | 'destino']);
-         esta vista ya escucha su evento "producto-elegido". --}}
+    {{-- Búsqueda de productos:
+         - con el buscador compartido de Victor (partials.buscador-producto + rutas buscador.*): botón
+           "Buscar Producto" con selector de almacén y términos separados por ";", y la búsqueda rápida usa /productos/buscar;
+         - sin él (rama sin merge): la búsqueda rápida usa /ajuste-stock/productos.
+         En los dos casos, al elegir se dispara/escucha el evento "producto-elegido". --}}
+    @php
+        $hayBuscador = Route::has('buscador.productos') && view()->exists('partials.buscador-producto');
+    @endphp
     <form id="traslado" class="traslado" novalidate
-          data-buscar="{{ route('ajuste.productos') }}" data-registrar="{{ route('traslados.store') }}">
+          data-buscar="{{ $hayBuscador ? route('buscador.productos') : route('ajuste.productos') }}"
+          data-registrar="{{ route('traslados.store') }}" data-almacen="{{ $almacen }}">
         <div class="traslado-lados">
             @foreach (['origen' => 'Origen', 'destino' => 'Destino'] as $lado => $titulo)
                 <fieldset class="panel lado" data-lado="{{ $lado }}">
@@ -20,15 +26,18 @@
 
                     <div class="dato">
                         <span class="suave">Almacén {{ strtolower($titulo) }}</span>
-                        <strong>{{ $almacen }}</strong>
+                        <strong id="almacen-{{ $lado }}">{{ $almacen }}</strong>
                     </div>
 
                     <div class="buscador">
                         <label class="campo">Buscar producto {{ strtolower($titulo) }}
                             <input type="search" id="buscar-{{ $lado }}" maxlength="100" autocomplete="off"
-                                   placeholder="Código o descripción" enterkeyhint="search">
+                                   placeholder="{{ $hayBuscador ? 'Código o texto; separado por ;' : 'Código o descripción' }}" enterkeyhint="search">
                         </label>
                         <ul class="resultados" id="resultados-{{ $lado }}"></ul>
+                        @if ($hayBuscador)
+                            @include('partials.buscador-producto', ['id' => $lado])
+                        @endif
                     </div>
 
                     <dl class="elegido" id="elegido-{{ $lado }}" hidden>
@@ -123,6 +132,12 @@
                 $(`cantidad-${lado}`).focus();
             }
 
+            // La búsqueda rápida busca en el almacén por defecto.
+            function elegirRapido(lado, producto) {
+                $(`almacen-${lado}`).textContent = form.dataset.almacen;
+                elegir(lado, producto);
+            }
+
             function pintar(lado, productos) {
                 const lista = $(`resultados-${lado}`);
                 lista.replaceChildren();
@@ -142,7 +157,7 @@
                     sub.className = 'suave';
                     sub.textContent = `${p.producto || p.link || ''} · stock ${formato(p.cantidad ?? p.stock ?? 0)} ${p.unidad || ''}`;
                     b.append(titulo, document.createElement('br'), sub);
-                    b.addEventListener('click', () => elegir(lado, p));
+                    b.addEventListener('click', () => elegirRapido(lado, p));
                     li.append(b);
                     lista.append(li);
                 });
@@ -157,7 +172,7 @@
                     if (!r.ok) throw new Error();
                     const productos = await r.json();
                     // Con un solo resultado (lector de código de barras) se elige directo.
-                    productos.length === 1 ? elegir(lado, productos[0]) : pintar(lado, productos);
+                    productos.length === 1 ? elegirRapido(lado, productos[0]) : pintar(lado, productos);
                 } catch {
                     avisar('No se pudo buscar productos. Revisa la conexión.', 'errores');
                 }
@@ -182,8 +197,14 @@
             $('fecha').addEventListener('input', actualizarBoton);
 
             // Buscador compartido de Victor: dispara "producto-elegido" con detail = {id, producto}.
+            // Además muestra el almacén elegido en su selector (traslado entre almacenes distintos).
             document.addEventListener('producto-elegido', e => {
-                if (e.detail && ['origen', 'destino'].includes(e.detail.id)) elegir(e.detail.id, e.detail.producto);
+                const lado = e.detail && e.detail.id;
+                if (!['origen', 'destino'].includes(lado)) return;
+                const selector = document.getElementById(`bp-almacen-${lado}`);
+                const opcion = selector && selector.selectedOptions[0];
+                if (opcion) $(`almacen-${lado}`).textContent = opcion.textContent.replace(/^\S+\s+/, '') || opcion.textContent;
+                elegir(lado, e.detail.producto);
             });
 
             form.addEventListener('submit', async e => {
