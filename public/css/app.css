@@ -28,7 +28,8 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; } /* que ninguna clase con display muestre algo oculto */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; } /* lo que se desplaza no queda bajo la barra fija */
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45;
        background: var(--fondo); color: var(--texto); font-size: 16px; }
 a { color: var(--enlace); text-decoration: none; }
@@ -190,8 +191,31 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .fila-ajuste { display: flex; gap: .5rem; margin-bottom: 1rem; }
 .fila-ajuste input { flex: 1; min-width: 0; }
 
+/* ---------- Traslados ---------- */
+.traslado-lados { display: grid; gap: 1rem; margin-bottom: 1rem; }
+fieldset.panel { margin: 0; min-width: 0; }
+.lado legend { font-weight: 700; font-size: 1rem; padding: .15rem .6rem; border-radius: 999px;
+               background: var(--primario-suave); color: var(--enlace); }
+.lado[data-lado="destino"] legend { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
+.dato { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0 .75rem;
+        margin-bottom: .75rem; border-bottom: 1px dashed var(--borde); }
+.dato .suave { font-size: .85rem; }
+.elegido { display: grid; gap: .4rem; margin: 0 0 1rem; padding: .75rem; border-radius: .5rem;
+           background: color-mix(in srgb, var(--fondo) 70%, var(--panel)); border: 1px solid var(--borde); }
+.elegido div { display: flex; justify-content: space-between; gap: 1rem; }
+.elegido dt { font-size: .8rem; color: var(--suave); }
+.elegido dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.sin-elegir { margin: 0 0 1rem; }
+.con-unidad { display: flex; align-items: center; gap: .6rem; }
+.con-unidad input { flex: 1; min-width: 0; }
+.unidad { min-width: 2.5rem; font-weight: 700; color: var(--texto); }
+.resultados strong { font-weight: 600; }
+.resultados .vacio { padding: .75rem; }
+
 /* ---------- Tablet y PC ---------- */
 @media (min-width: 641px) {
+    .traslado-lados { grid-template-columns: 1fr 1fr; }
+    .lado .campo { max-width: none; }
     .contenido { padding: 1.25rem 1.5rem; }
     h1 { font-size: 1.5rem; }
 

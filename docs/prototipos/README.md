@@ -7,6 +7,8 @@ Boceto del diseño general responsivo del sistema (mobile first). Usa el CSS rea
 | `diseno-general.html` | Boceto navegable: ábrelo en el navegador y achica la ventana. `diseno-general.html#menu` lo abre con el menú desplegado. |
 | `diseno-celular.png` | Celular (375 px): menú cerrado y menú hamburguesa abierto. |
 | `diseno-pc.png` | PC (1280 px): menú horizontal y tabla normal. |
+| `traslados-celular.png` | Pantalla de traslados (`/traslados/nuevo`) en celular: origen y destino uno debajo del otro. |
+| `traslados-pc.png` | Pantalla de traslados en PC: origen y destino en dos columnas, como `formTraslados.jpg`. |
 
 ## Decisiones de diseño
 
