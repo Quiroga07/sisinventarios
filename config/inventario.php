@@ -19,6 +19,17 @@ return [
     // El sistema actual permite stock negativo; aquí se bloquea salvo que se habilite.
     'permitir_stock_negativo' => (bool) env('INVENTARIO_PERMITIR_STOCK_NEGATIVO', false),
 
+    /*
+    | Roles web según FBUSERSV4.CATEGORIA (requerimiento a del examen).
+    | ADMIN entra a todo; ALMACEN solo a ajuste de stock, traslados, entradas/salidas y buscador.
+    | Las categorías que no estén aquí (por ejemplo VENDEDOR) no pueden ingresar al sistema web.
+    | Para dar acceso de almacén a otra categoría: INVENTARIO_CATEGORIAS_ALMACEN=ALMACEN,VENDEDOR
+    */
+    'roles' => [
+        'ADMIN' => array_map('trim', explode(',', strtoupper((string) env('INVENTARIO_CATEGORIAS_ADMIN', 'ADMIN')))),
+        'ALMACEN' => array_map('trim', explode(',', strtoupper((string) env('INVENTARIO_CATEGORIAS_ALMACEN', 'ALMACEN')))),
+    ],
+
     // Máximo de productos por operación.
     'max_productos' => 100,
 

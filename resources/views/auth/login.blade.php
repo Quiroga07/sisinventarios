@@ -9,7 +9,7 @@
 <body class="pagina-login">
 <main class="login">
     <h1>{{ config('app.name') }}</h1>
-    <p class="suave">Ingresa con tu usuario para continuar.</p>
+    <p class="suave">Ingresa con el mismo usuario y clave del sistema de escritorio.</p>
 
     <form method="post" action="{{ route('login.store') }}" novalidate>
         @csrf
@@ -25,10 +25,6 @@
 
         <label class="campo">Contraseña
             <input type="password" name="password" required autocomplete="current-password">
-        </label>
-
-        <label class="recordar">
-            <input type="checkbox" name="recordar" value="1" @checked(old('recordar'))> Mantener la sesión iniciada
         </label>
 
         <button class="boton" type="submit">Ingresar</button>
