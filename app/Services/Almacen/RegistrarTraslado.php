@@ -61,7 +61,7 @@ class RegistrarTraslado
             $productos = [];
             foreach ([min($noregOrigen, $noregDestino), max($noregOrigen, $noregDestino)] as $noreg) {
                 $productos[$noreg] = $conexion->selectOne(
-                    'SELECT NOREG, LINK, ULINK, DETALLE, PRODUCTO, UNIDAD, PC, PV, CANTIDAD, ESPRODUCTO FROM CUENTAS WHERE NOREG = ? WITH LOCK',
+                    'SELECT NOREG, LINK, ULINK, DETALLE, PRODUCTO, UNIDAD, PC, PV, PU, CANTIDAD, ESPRODUCTO FROM CUENTAS WHERE NOREG = ? WITH LOCK',
                     [$noreg]
                 );
             }

@@ -26,8 +26,8 @@ class LineasTraslado
     public const IGV = '0.18';
 
     /**
-     * @param  array{LINK: string, DETALLE: ?string, UNIDAD: ?string, PC: mixed, PV: mixed}  $origen  fila de CUENTAS
-     * @param  array{LINK: string, DETALLE: ?string, UNIDAD: ?string, PC: mixed, PV: mixed}  $destino  fila de CUENTAS
+     * @param  array{LINK: string, DETALLE: ?string, UNIDAD: ?string, PC: mixed, PU: mixed}  $origen  fila de CUENTAS
+     * @param  array{LINK: string, DETALLE: ?string, UNIDAD: ?string, PC: mixed, PU: mixed}  $destino  fila de CUENTAS
      * @param  array{0: int, 1: int, 2: int}  $noregs  tres valores de GENNROREG, en orden
      * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: array<string, mixed>} [origen, destino, diferencia]
      */
@@ -133,14 +133,15 @@ class LineasTraslado
     }
 
     /**
-     * Precios que el sistema anterior copia del producto: PC = PV = costo; PU = PU_OR = precio de venta.
+     * Precios que el sistema anterior copia del producto: PC = PV = CUENTAS.PC (costo); PU = PU_OR = CUENTAS.PU.
+     * En STOREF, CUENTAS.PV no es el precio de venta (Ajinomen Gallina 50g: PC 3.4, PV 3.4, PU 4.5).
      *
      * @return array{PC: string, PV: string, PU: string, PU_OR: string}
      */
     private static function precios(array $producto): array
     {
         $costo = self::decimal($producto['PC'] ?? null);
-        $venta = self::decimal($producto['PV'] ?? null);
+        $venta = self::decimal($producto['PU'] ?? $producto['PV'] ?? null);
 
         return ['PC' => $costo, 'PV' => $costo, 'PU' => $venta, 'PU_OR' => $venta];
     }
