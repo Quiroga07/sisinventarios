@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AjusteStockController;
-use App\Http\Controllers\AlmacenController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\EstadoController;
@@ -15,9 +14,18 @@ Route::middleware('guest')->group(function () {
 });
 
 // Todo el sistema de inventarios requiere sesión iniciada.
+// Cada módulo del examen tiene su propio archivo en routes/modulos/ para que el equipo no choque al hacer merge.
+// Roles (requerimiento a, dueño Steven): ADMIN entra a todo; ALMACEN solo a ajuste de stock, traslados,
+// entradas/salidas y buscador. Steven agrega aquí el middleware "rol:ADMIN" a lo que es solo de ADMIN.
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
+    // ADMIN y ALMACEN
+    require __DIR__.'/modulos/entradas-salidas.php';
+    require __DIR__.'/modulos/traslados.php';
+    require __DIR__.'/modulos/buscador.php';
+
+    // Solo ADMIN (Steven agrega ->middleware('rol:ADMIN') cuando exista el middleware)
     Route::get('/', [EstadoController::class, 'index'])->name('estado');
     Route::get('/estado', [EstadoController::class, 'json'])->name('estado.json');
 
@@ -27,10 +35,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/registros', [RegistroController::class, 'index'])->name('registros.index');
     Route::get('/registros/{registro}', [RegistroController::class, 'show'])->whereNumber('registro')->name('registros.show');
 
-    Route::get('/almacen/nuevo', [AlmacenController::class, 'create'])->name('almacen.create');
-    Route::get('/almacen/productos', [AlmacenController::class, 'buscar'])->name('almacen.buscar');
-    Route::post('/almacen', [AlmacenController::class, 'store'])->name('almacen.store');
-
+    // ADMIN y ALMACEN
     Route::get('/ajuste-stock', [AjusteStockController::class, 'index'])->name('ajuste.index');
     Route::get('/ajuste-stock/productos', [AjusteStockController::class, 'productos'])->name('ajuste.productos');
     Route::post('/ajuste-stock', [AjusteStockController::class, 'store'])->name('ajuste.store');

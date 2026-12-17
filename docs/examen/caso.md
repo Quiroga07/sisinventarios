@@ -23,7 +23,7 @@ Mantener el proyecto actual (Laravel 12) organizado **por capas sobre MVC**: rut
 - Para hosting barato: `composer install --no-dev --optimize-autoloader`, `php artisan config:cache route:cache view:cache`, OPcache activado, sesión y caché en archivos, CSS plano sin compilar.
 - Microservicios se descartan: un solo cliente, una sola base, mucha complejidad para poco beneficio.
 
-El documento formal va en `docs/arquitectura.md` (responsable: Steven).
+El documento formal va en `docs/arquitectura.md` (responsable: Victor). Cada uno pega la sección «Arquitectura» de su prompt al iniciar con su IA, como pide el docente.
 
 ## 3. Lo que generan los sistemas (según los Excel del docente)
 
@@ -67,45 +67,55 @@ El documento formal va en `docs/arquitectura.md` (responsable: Steven).
 | NICK | SYSDBA | SYSDBA | SYSDBA |
 | PRODUCTO, CALCULO, CODIGO_VENDEDOR, TIPOOPERACION | NULL | NULL | NULL |
 
-Hipótesis a verificar en la base (Juan): MONTO destino = cantidad destino × PC destino, y la línea de diferencia lleva lo que falta para que el DUAL sume 0: `|MONTO origen| − MONTO destino`.
+Regla a usar (verificable en la base con otros traslados): MONTO destino = cantidad destino × PC destino, y la línea de diferencia lleva lo que falta para que el DUAL sume 0: `|MONTO origen| − MONTO destino`.
 
-## 4. Contrato entre los cuatro (no cambiar sin avisar)
+## 4. Cómo nos repartimos: por requerimiento, no por capa
 
-| Petición | Datos | Responde | Backend |
-|---|---|---|---|
-| `GET /almacenes` | — | `[{link, detalle}]` | Juan |
-| `GET /productos/buscar?q=ajinomen;gallina&almacen=20801` | `q` con `;` = todas las palabras (AND) | `[{noreg, link, producto, detalle, pu, stock, unidad}]` (máx. 50) | Juan |
-| `GET /movimientos/tipos?clase=salida\|entrada` | — | `[{codigo, detalle, cuenta}]` (Merma, etc.) | Juan |
-| `GET /almacen/nuevo` | — | vista de entradas/salidas | Juan (vista: Gilmer) |
-| `POST /almacen` | `{clase: salida\|entrada, tipo_mov, glosa, documento, turno, fecha, items:[{producto: noreg, cantidad}]}` | redirige con `dual` o errores | Juan |
-| `GET /traslados/nuevo` | — | vista de traslados | Steven (vista: Gilmer) |
-| `POST /traslados` | `{origen: noreg, cantidad_origen, destino: noreg, cantidad_destino, fecha}` | `201 {dual, message}` o `422 {errors}` | Steven |
-| `POST /login` | `{username, password}` | sesión con `rol` (ADMIN/ALMACEN) | Steven |
+Cada uno hace **su función completa**: consulta a la base, servicio, controlador, vista responsiva y su prueba. Así nadie espera a otro y cada IA solo necesita el contexto de su parte (menos tokens). El proyecto ya trae patrones listos para copiar: `AjustarStock` (transacción + `GEN_ID` + `WITH LOCK`) y `LineasMovimiento` (líneas del asiento en PHP puro).
 
-- **Roles.** ALMACEN entra solo a `/ajuste-stock*`, `/traslados*`, `/almacen*`, `/productos/buscar`, `/almacenes` y `/movimientos/tipos`. Todo lo demás es solo ADMIN. En las vistas: `auth()->user()->rol`.
-- **Clases compartidas:**
-  - `App\Support\CifradoLegacy::encriptar(string): string` y `::desencriptar(string): string` (Victor);
-  - `App\Services\Almacen\LineasTraslado::construir(...)` (Steven);
-  - `LineasMovimiento::construir(...)` ampliado (Juan).
-
-## 5. Reparto
-
-| Alumno | Rol | Entrega |
+| Alumno | Requerimiento | Archivos que son suyos |
 |---|---|---|
-| Juan | BD + compatibilidad (d) + salidas/entradas backend (b) + buscador | `docs/db/compatibilidad.md`, servicios de salidas/entradas iguales al Excel, endpoints de búsqueda |
-| Gilmer | Frontend responsivo | Login, menú por rol, pantallas de entradas/salidas y traslados, buscador reutilizable, `docs/prototipos/` |
-| Steven | Laravel + arquitectura + integración | `docs/arquitectura.md`, login con `FBUSERSV4` y roles (a), traslados (c), rutas, merge final |
-| Victor | Pruebas + cifrado | `CifradoLegacy` con pruebas primero, pruebas contra los Excel, roles y login; `docs/pruebas.md` |
+| **Steven** | (a) Login con `FBUSERSV4` + `cifrado.pas` + roles. Además, integrador (merge a `master`) | `app/Auth/**`, `app/Support/CifradoLegacy.php`, `app/Http/Middleware/**`, `app/Models/UsuarioLegacy.php`, `LoginController`, `config/auth.php`, `AppServiceProvider`, `routes/web.php` |
+| **Juan** | (b) Entradas y salidas iguales a `salidas.xlsx` (d) | `routes/modulos/entradas-salidas.php`, `AlmacenController`, `RegistrarMovimiento`, `LineasMovimiento`, `TipoMovimiento`, `resources/views/almacen/**`, `docs/db/**` |
+| **Gilmer** | (c) Traslados iguales a `traslados.xlsx` (d) + diseño general responsivo | `routes/modulos/traslados.php`, `TrasladoController`, `RegistrarTraslado`, `LineasTraslado`, `resources/views/traslados/**`, `resources/views/layouts/**`, `public/css/**`, `docs/prototipos/**` |
+| **Victor** | Buscador compartido (`;` + almacén) + documento de arquitectura + pruebas de todo + entrega | `routes/modulos/buscador.php`, `BuscadorController`, `resources/views/partials/buscador-producto.blade.php`, `tests/**`, `docs/arquitectura.md`, `docs/pruebas.md`, `README.md` |
 
-## 6. Flujo Git
+Si necesitas cambiar un archivo de otro (por ejemplo, el menú del layout o `config/inventario.php`), pídeselo por el grupo con el cambio exacto.
 
-- Cada uno crea su rama desde `origin/backend`, que ya tiene estos documentos: `bd` (Juan), `frontend` (Gilmer), `tests` (Victor). Steven sigue en `backend`.
-- Hacer commits pequeños con mensaje claro y `git push` cada 20–30 minutos.
-- Steven integra en `master` a las **10:15** y a las **10:40**. A las **10:50** se congela el código: solo pruebas y documentación.
-- Para no pisarse, cada archivo tiene un dueño:
-  - `routes/web.php` y `config/auth.php`: Steven;
-  - `resources/views/**` y `public/css/**`: Gilmer;
-  - `tests/**` y `app/Support/CifradoLegacy.php`: Victor;
-  - `app/Services/Almacen/LineasMovimiento.php`, `RegistrarMovimiento.php`, `AlmacenController.php` y `Cuenta.php` (scope buscar): Juan.
+### Lo que se comparte (no cambiar sin avisar)
 
-  Si necesitas tocar un archivo de otro, avísale por el grupo.
+- **Usuario logueado:** `auth()->user()->username` (se graba en `NICK`) y `auth()->user()->rol` (`ADMIN` o `ALMACEN`).
+- **Roles:**
+  - ALMACEN: `/ajuste-stock*`, `/traslados*`, `/almacen*`, `/almacenes`, `/productos/buscar`;
+  - ADMIN: todo.
+- **Buscador** (Victor):
+  - `GET /almacenes` → `[{link, detalle}]`;
+  - `GET /productos/buscar?q=ajinomen;gallina&almacen=20801` → `[{noreg, link, producto, detalle, pu, pc, stock, unidad}]`;
+  - en la vista: `@include('partials.buscador-producto', ['id' => 'origen'])`; al elegir, dispara en `document` el evento `producto-elegido` con `detail = {id, producto}`.
+  - Mientras no esté listo, Juan y Gilmer usan la búsqueda que ya existe (`/almacen/productos`).
+- **Menú** (layout de Gilmer): Ajuste de stock, Entradas/Salidas, Traslados (todos); Cuentas, Registro, Estado (solo ADMIN).
+
+## 5. Horario (entrega 11:00)
+
+| Hora | Qué |
+|---|---|
+| 08:30 | Todos: `git pull`, crear la rama, preparar el entorno (sección 6) y pegar el prompt en su IA |
+| 08:40–10:10 | Cada uno construye su requerimiento. `git push` cada vez que algo funcione |
+| 10:10 | Steven hace merge de las 4 ramas en `master`. Todos hacen `git pull origin master` y corrigen lo suyo |
+| 10:10–10:40 | Terminar, pruebas y documentación |
+| 10:40 | Segundo merge. Prueba en un celular real: `php artisan serve --host=0.0.0.0` y entrar con la IP de la PC |
+| 10:50 | Se congela el código. Victor revisa el README; Steven manda el enlace del repo al WhatsApp del docente antes de las 11:00 |
+
+## 6. Git y entorno
+
+```
+git clone https://github.com/Quiroga07/sisinventarios.git   (o git pull si ya lo tienes)
+git switch -c <tu-rama> origin/master
+composer install
+copy .env.example .env
+php artisan key:generate
+```
+
+- En `.env`: `DB_DATABASE` = ruta de **tu copia** del `.FDB`, `DB_PASSWORD` = tu clave de SYSDBA, `DB_CHARSET=UTF8`.
+- Ramas: `login` (Steven), `entradas-salidas` (Juan), `traslados` (Gilmer), `buscador-pruebas` (Victor).
+- Commits pequeños con mensaje claro, en español. Nunca subir `.env`, `vendor` ni `.FDB` (ya están en `.gitignore`).
