@@ -8,10 +8,10 @@
 
 | Suite | Archivos | Pruebas ejecutadas | Aserciones | Omitidas | Fallos | Estado |
 |---|---:|---:|---:|---:|---:|---|
-| **Unit** (`tests/Unit`) | 16 | 110 | 631 | 0 | 0 | PASS |
-| **Feature** (`tests/Feature`) | 8 | 46 | 233 | 0 | 0 | PASS |
-| **Integration** (`tests/Integration`) | 8 | 49 | 203 | 0 | 0 | PASS |
-| **Total** | **32** | **205** | **1067** | **0** | **0** | **PASS** |
+| **Unit** (`tests/Unit`) | 17 | 114 | 651 | 0 | 0 | PASS |
+| **Feature** (`tests/Feature`) | 9 | 49 | 251 | 0 | 0 | PASS |
+| **Integration** (`tests/Integration`) | 9 | 50 | 216 | 0 | 0 | PASS |
+| **Total** | **35** | **213** | **1118** | **0** | **0** | **PASS** |
 
 ---
 
@@ -57,6 +57,7 @@
 | Archivo | Suite | Casos cubiertos | Estado |
 |---|---|---|---|
 | `tests/Unit/AjustarStockTest.php` | Unit | Cálculo de diferencia (sobrante/salida/sin cambio) y cuadre contra cuenta `3707`. | PASS |
+| `tests/Unit/ControlRegistrosTest.php` | Unit | Cuadre de suma `MONTO` con tolerancia decimal, normalización de filas Firebird, resumen íntegro/descuadrado y etiqueta `Traslado`. | PASS |
 | `tests/Unit/CuentaModeloTest.php` | Unit | Mapeo de `CUENTAS`, relaciones `LINK`/`ULINK`, `scopeBuscar`, `scopeTipo`, `esProducto`, `stockBajo` y bloqueo de escritura `SoloLectura`. | PASS |
 | `tests/Unit/RegistroModeloTest.php` | Unit | Mapeo de `REGISTRO`, relaciones y filtros combinados (`entreFechas`, `tipoSesion` con puntos de venta). | PASS |
 | `tests/Unit/EstadoBaseDatosTest.php` | Unit | Reporte de estado conectado y manejo de error de conexión. | PASS |
@@ -67,9 +68,11 @@
 | `tests/Unit/FormatoTest.php` | Unit | Formateo de `NUMERIC` de Firebird y cantidades sin ceros sobrantes. | PASS |
 | `tests/Unit/TipoSesionTest.php` | Unit | Etiquetas de `TIPO_SESION` simples y con punto de venta. | PASS |
 | `tests/Feature/AjusteStockValidacionTest.php` | Feature | Pantalla, sesión, búsqueda y validación de `POST /ajuste-stock`. | PASS |
+| `tests/Feature/ControlRegistroTest.php` | Feature | Pantalla `/control-registros` para `ADMIN`, bloqueo `403` para `ALMACEN`/`VENDEDOR`, redirección sin sesión y validación de filtros. | PASS |
 | `tests/Feature/EstadoControllerTest.php` | Feature | Vista `/` y JSON `/estado` (`200` conectado, `503` desconectado ocultando error en producción). | PASS |
 | `tests/Feature/ValidacionFiltrosTest.php` | Feature | Validación de filtros de fechas, documento y parámetros numéricos en `/cuentas` y `/registros`. | PASS |
 | `tests/Integration/AjusteStockEscrituraTest.php` | Integration | Ajuste real de salida/sobrante contra `STORE_PRUEBAS.FDB`, rechazo sin diferencia o fuera de `20801` y rollback completo. | PASS |
+| `tests/Integration/ControlRegistrosTest.php` | Integration | Auditoría real de asiento por `DUAL` en `STORE_PRUEBAS.FDB`, exclusión en filtro `solo_descuadrados`, vista `/control-registros` y pie de cuadre en `/registros/{NOREG}`. | PASS |
 | `tests/Integration/CuentasRegistroTest.php` | Integration | Lectura UTF-8 real desde WIN1252, listados, búsquedas, fichas, relaciones y 404 en `CUENTAS` y `REGISTRO`. | PASS |
 | `tests/Integration/FirebirdConexionRealTest.php` | Integration | Consulta `RDB$DATABASE`, tablas de usuario, `FIRST`/`SKIP` y `EstadoBaseDatos`. | PASS |
 | `tests/Integration/FirebirdTransaccionesTest.php` | Integration | Verificación de `beginTransaction`, `rollBack` real (sin autocommit), `commit` y savepoints anidados. | PASS |
@@ -86,4 +89,4 @@ php artisan test --testsuite=Integration  # Lectura/escritura real contra copia 
 ```
 
 - **Nunca se toca la base productiva:** `tests/TestCase.php` redirige la conexión `firebird` a `DB_DATABASE_PRUEBAS` o a `storage/firebird/STORE_PRUEBAS.FDB`.
-- **Aislamiento de escrituras:** todas las pruebas de escritura (`AjusteStockEscrituraTest`, `AlmacenEscrituraTest`, `TrasladoEscrituraTest`, `FirebirdTransaccionesTest`) verifican que el nombre del archivo `.FDB` contenga `PRUEBAS` y revierten cada transacción en `tearDown()`.
+- **Aislamiento de escrituras:** todas las pruebas de escritura (`AjusteStockEscrituraTest`, `AlmacenEscrituraTest`, `TrasladoEscrituraTest`, `ControlRegistrosTest`, `FirebirdTransaccionesTest`) verifican que el nombre del archivo `.FDB` contenga `PRUEBAS` y revierten cada transacción en `tearDown()`.

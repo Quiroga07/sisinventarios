@@ -35,6 +35,7 @@ Route::middleware(['auth', 'rol:ADMIN,ALMACEN'])->group(function () {
 
         Route::get('/registros', [RegistroController::class, 'index'])->name('registros.index');
         Route::get('/registros/{registro}', [RegistroController::class, 'show'])->whereNumber('registro')->name('registros.show');
+        require __DIR__.'/modulos/control-registros.php';
     });
 
     // ADMIN y ALMACEN

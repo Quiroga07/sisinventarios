@@ -29,7 +29,8 @@
                 <a href="{{ url('/traslados/nuevo') }}" @class(['activo' => request()->is('traslados*')])>Traslados</a>
                 @if ($esAdmin)
                     <a href="{{ route('cuentas.index') }}" @class(['activo' => request()->routeIs('cuentas.*')])>Cuentas</a>
-                    <a href="{{ route('registros.index') }}" @class(['activo' => request()->routeIs('registros.*')])>Registro</a>
+                    <a href="{{ route('registros.index') }}" @class(['activo' => request()->routeIs('registros.index', 'registros.show')])>Registro</a>
+                    <a href="{{ route('registros.control') }}" @class(['activo' => request()->routeIs('registros.control')])>Control</a>
                     <a href="{{ route('estado') }}" @class(['activo' => request()->routeIs('estado')])>Estado</a>
                 @endif
             </nav>

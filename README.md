@@ -5,7 +5,7 @@ Interfaz responsiva para navegadores de Android, iOS, Windows y Linux.
 
 Documentación del proyecto:
 - Arquitectura (ADR-001 y optimización en hosting económico): [docs/arquitectura.md](docs/arquitectura.md)
-- Reporte y matriz de pruebas (205 pruebas): [docs/pruebas.md](docs/pruebas.md)
+- Reporte y matriz de pruebas (213 pruebas): [docs/pruebas.md](docs/pruebas.md)
 - Guía del backend: [docs/backend.md](docs/backend.md)
 - Compatibilidad de BD con el sistema legacy: [docs/db/compatibilidad.md](docs/db/compatibilidad.md)
 - Prototipos responsivos: [docs/prototipos/README.md](docs/prototipos/README.md)
@@ -91,7 +91,8 @@ php artisan serve --host=0.0.0.0   # accesible desde celular/tablet en la misma 
 - `/cuentas` lista productos y cuentas contables (tabla `CUENTAS`) con búsqueda por descripción, código o LINK.
 - `/cuentas/{NOREG}` muestra la ficha, sus subcuentas y sus movimientos.
 - `/registros` lista los movimientos (tabla `REGISTRO`), por defecto de los últimos 30 días, con filtros de fecha, documento (`NUMOP`) y detalle.
-- `/registros/{NOREG}` muestra un movimiento y las demás líneas de su operación (mismo `DUAL`).
+- `/registros/{NOREG}` muestra un movimiento, las demás líneas de su operación (mismo `DUAL`) y el total de cuadre del asiento.
+- `/control-registros` audita la integridad contable de los asientos en `REGISTRO` agrupados por `DUAL` (`SUM(MONTO) = 0`), con filtros por fechas, usuario (`NICK`), tipo de operación y solo descuadrados (`App\Services\ControlRegistros`).
 
 ### Módulos operativos (`ADMIN` y `ALMACEN`)
 - `/ajuste-stock`: pantalla SPA para conteo físico y ajuste contra la cuenta `3707` (`App\Services\Almacen\AjustarStock`).
@@ -146,10 +147,10 @@ Para nuevas tablas, hereda de `App\Models\FirebirdModel` y declara `$table` y `$
 ## Pruebas
 
 ```bash
-php artisan test                          # todas (205 pruebas, 1067 aserciones)
-php artisan test --testsuite=Unit         # sin base de datos (110 pruebas)
-php artisan test --testsuite=Feature      # validaciones HTTP y roles (46 pruebas)
-php artisan test --testsuite=Integration  # contra copia *PRUEBAS* real (49 pruebas)
+php artisan test                          # todas (213 pruebas, 1118 aserciones)
+php artisan test --testsuite=Unit         # sin base de datos (114 pruebas)
+php artisan test --testsuite=Feature      # validaciones HTTP y roles (49 pruebas)
+php artisan test --testsuite=Integration  # contra copia *PRUEBAS* real (50 pruebas)
 ```
 
 Consulta el detalle y la tabla completa de casos en [docs/pruebas.md](docs/pruebas.md).
