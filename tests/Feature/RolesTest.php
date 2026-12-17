@@ -39,6 +39,8 @@ class RolesTest extends TestCase
 
         $this->get('/ajuste-stock')->assertOk();
         $this->get('/almacen/nuevo')->assertOk();
+        $this->get('/traslados/nuevo')->assertOk();
+        $this->getJson('/productos/buscar?q=')->assertOk();
         $this->get('/_prueba/almacen')->assertOk()->assertSee('almacen ok');
     }
 
@@ -57,6 +59,8 @@ class RolesTest extends TestCase
         $this->get('/_prueba/almacen')->assertOk();
         $this->get('/ajuste-stock')->assertOk();
         $this->get('/almacen/nuevo')->assertOk();
+        $this->get('/traslados/nuevo')->assertOk();
+        $this->getJson('/productos/buscar?q=')->assertOk();
     }
 
     public function test_una_categoria_sin_rol_web_no_entra_a_nada(): void
@@ -64,6 +68,10 @@ class RolesTest extends TestCase
         $this->actingAs($this->usuarioDePrueba('VENDEDOR'));
 
         $this->get('/ajuste-stock')->assertForbidden();
+        $this->get('/almacen/nuevo')->assertForbidden();
+        $this->get('/traslados/nuevo')->assertForbidden();
+        $this->getJson('/almacenes')->assertForbidden();
+        $this->getJson('/productos/buscar?q=')->assertForbidden();
         $this->get('/_prueba/almacen')->assertForbidden();
         $this->get('/')->assertForbidden();
     }
@@ -72,5 +80,9 @@ class RolesTest extends TestCase
     {
         $this->get('/_prueba/solo-admin')->assertRedirect('/login');
         $this->get('/ajuste-stock')->assertRedirect('/login');
+        $this->get('/almacen/nuevo')->assertRedirect('/login');
+        $this->get('/traslados/nuevo')->assertRedirect('/login');
+        $this->get('/cuentas')->assertRedirect('/login');
+        $this->get('/registros')->assertRedirect('/login');
     }
 }
