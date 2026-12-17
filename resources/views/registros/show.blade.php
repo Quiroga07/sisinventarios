@@ -60,6 +60,26 @@
                     </tr>
                 @endforeach
                 </tbody>
+                @php
+                    $totalMonto = $lineas->reduce(
+                        fn (string $acc, $l) => bcadd($acc, \App\Services\ControlRegistros::decimal($l->MONTO), 6),
+                        '0.000000',
+                    );
+                    $cuadrado = \App\Services\ControlRegistros::estaCuadrado($totalMonto);
+                @endphp
+                <tfoot>
+                <tr>
+                    <th colspan="5">
+                        Total del asiento (DUAL {{ $registro->DUAL }})
+                        @if ($cuadrado)
+                            <span class="etiqueta ok">Cuadrado</span>
+                        @else
+                            <span class="etiqueta err">Descuadrado</span>
+                        @endif
+                    </th>
+                    <th @class(['num', 'negativo' => ! $cuadrado])>{{ Formato::numero($totalMonto) }}</th>
+                </tr>
+                </tfoot>
             </table>
         </div>
     @endif

@@ -5,6 +5,7 @@
 
 @section('contenido')
     <h1>Registro de movimientos</h1>
+    <p class="suave"><a href="{{ route('registros.control') }}">Control de integridad por asiento (DUAL) &rsaquo;</a></p>
 
     <form class="filtros" method="get" action="{{ route('registros.index') }}">
         <label>Desde <input type="date" name="desde" value="{{ $desde }}"></label>
